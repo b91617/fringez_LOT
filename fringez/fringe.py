@@ -78,9 +78,7 @@ def gather_fringe_maps(N_samples, parallelFlag):
         if N_samples is None:
             N_samples = N_images
         N_images_per_sample = int(N_images / N_samples)
-        print('%i image on disk | %i samples -> ~%i images per sample' % (N_images,
-                                                                          N_samples,
-                                                                          N_images_per_sample))
+        print(f'{N_images} image on disk | {N_samples} samples -> ~{N_images_per_sample} images per sample')
 
         fringe_maps = []
     else:
@@ -108,17 +106,19 @@ def gather_fringe_maps(N_samples, parallelFlag):
             with fits.open(fringe_filename) as f:
                 data_fringe = f[0].data
             if data_fringe.shape != image_shape:
-                print('%s != %s' % (str(fringe_map.shape), str(image_shape)))
+                print(f'{str(fringe_map.shape)} != {str(image_shape)}')
                 print('** ALL FRINGE MAPS MUST BE THE SAME SIZE **')
                 print('** EXITING **')
                 sys.exit(0)
 
             mskimg_filepath = fringe_filename.replace('sciimg', 'mskimg')
-            '''if os.path.exists(mskimg_filepath):
+            '''
+            if os.path.exists(mskimg_filepath):
                 with fits.open(mskimg_filepath) as f:
                     data_mskimg = f[0].data
 
-            else:'''
+            else:
+            '''
             data_mskimg = None
 
             fringe_map, _ = generate_fringe_map(data_fringe, mask_image=data_mskimg)
@@ -178,9 +178,11 @@ def calculate_fringe_bias(fringe_map, median_absdev, fringe_model):
     return fringe_bias, fringe_proj
 
 
-def remove_fringe(image_name,
-                  fringe_model_name,
-                  debugFlag=False):
+def remove_fringe(
+    image_name,
+    fringe_model_name,
+    debugFlag=False
+):
     """
     Subtracts the fringe bias image from the science image, resulting in
     a clean image with extension *sciimg.clean.fits.
@@ -197,7 +199,7 @@ def remove_fringe(image_name,
         print('Fringe model missing! Exiting...')
         sys.exit(0)
 
-    print('Generating clean image for %s' % image_name)
+    print(f'Generating clean image for {image_name}')
 
     with fits.open(image_name) as f:
         image = f[0].data
@@ -216,12 +218,12 @@ def remove_fringe(image_name,
     image_clean = image - fringe_bias
     image_clean_fname = image_name.replace('.fts', '_clean.fts')
     create_fits(image_clean_fname, image_clean, header)
-    print('-- %s saved to disk' % image_clean_fname)
+    print(f'-- {image_clean_fname} saved to disk')
 
     if debugFlag:
         extension = os.path.basename(fringe_model_name).replace('.model',
                                                                 '.bias')
-        fname = image_name.replace('.fits', '.%s.fits' % extension)
+        fname = image_name.replace('.fits', f'.{extension}.fits')
         create_fits(fname, fringe_bias, header)
 
-        print('-- %s saved to disk' % fname)
+        print(f'-- {fname} saved to disk')

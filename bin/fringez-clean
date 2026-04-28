@@ -5,6 +5,7 @@ fringez-clean :
 
 Subtracts a saved fringe model from the provided science image.
 """
+
 import argparse
 import glob
 import subprocess
@@ -14,17 +15,21 @@ from fringez.fringe import remove_fringe
 
 def return_model_template(fringe_model_folder):
     model = glob.glob(fringe_model_folder + '/fringe*model')[0]
+
     model_prefix = model.split('.c')[0]
     model_suffix = '.'.join(model.split('.')[-2:])
+    
     return model_prefix, model_suffix
 
 
 def return_image_cid_qid(image):
     image = image
+    
     cid = "c01"
     # image.split('_')[4]
     qid = "q2"
     # image.split('_')[6]
+    
     return cid, qid
 
 
@@ -46,7 +51,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__,
                                      formatter_class=argparse.ArgumentDefaultsHelpFormatter)
 
-
+    # debug
     debug = parser.add_argument_group('debug')
     plotgroup = debug.add_mutually_exclusive_group()
     plotgroup.add_argument('--debug', dest='debugFlag',
@@ -57,6 +62,7 @@ def main():
                            help='Do NOT save fringe image to disk. DEFAULT.')
     parser.set_defaults(debugFlag=False)
 
+    # parallelization
     parallel = parser.add_argument_group('parallelization')
     parallelgroup = parallel.add_mutually_exclusive_group()
     parallelgroup.add_argument('--single', dest='parallelFlag',
@@ -69,6 +75,7 @@ def main():
                                     '--all-images-in-folder. Requires mpi4py.')
     parser.set_defaults(parallelFlag=False)
 
+    # all or single images
     allorsingle = parser.add_argument_group('all or single')
     allgroup = allorsingle.add_mutually_exclusive_group()
     allgroup.add_argument('--all-images-in-folder', dest='allFlag',
@@ -83,11 +90,12 @@ def main():
                                '--image-name and --fringe-model-name.')
     parser.set_defaults(allFlag=True)
 
-    allArguments = parser.add_argument_group('arguments for '
-                                             '--all-images-in-folder')
+    # arguments for all images
+    allArguments = parser.add_argument_group('arguments for --all-images-in-folder')
     allArguments.add_argument('--fringe-model-folder', type=str,
                               help='Folder that contains all fringe models.')
 
+    # arguments for single image
     notAllArguments = parser.add_argument_group('arguments for --single-image')
     notAllArguments.add_argument('--image-name', type=str,
                                  help='Filename of science image.')
@@ -99,6 +107,7 @@ def main():
     if args.parallelFlag:
         reqs = subprocess.check_output([sys.executable, '-m', 'pip', 'freeze'])
         installed_packages = [r.decode().split('==')[0] for r in reqs.split()]
+
         if 'mpi4py' not in installed_packages:
             print('mpi4py must be installed to use --parallel mode.')
             sys.exit(0)
@@ -107,11 +116,14 @@ def main():
         if not args.fringe_model_folder:
             print('--fringe-model-folder must be set when '
                   '--all-images-in-folder is selected.')
+        
             return
+    
     else:
         if not args.image_name or not args.fringe_model_name:
             print('--image-name and --fringe-model-name must be set when '
                   '--single-image is selected.')
+        
             return
 
     if args.allFlag:
@@ -128,6 +140,7 @@ def main():
             size = comm.Get_size()
 
             idx = rank
+            
             while idx < len(image_names):
                 image_name = image_names[idx]
                 fringe_model_name = return_fringe_model_name(image_name, args.fringe_model_folder)

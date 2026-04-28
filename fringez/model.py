@@ -50,13 +50,15 @@ def return_estimator_names():
     return estimator_names
 
 
-def generate_models(fname_arr,
-                    fringe_maps_flattened,
-                    image_shape,
-                    rcid,
-                    fringe_model_name=None,
-                    n_components=10,
-                    plotFlag=False):
+def generate_models(
+    fname_arr,
+    fringe_maps_flattened,
+    image_shape,
+    rcid,
+    fringe_model_name=None,
+    n_components=10,
+    plotFlag=False
+):
     """Generates fringe models by applying an estimator method to a collection
     of fringe maps.
 
