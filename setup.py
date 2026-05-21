@@ -49,11 +49,12 @@ setup(
         'wget',
         'beautifulsoup4'
     ],
-    scripts=[
-        'bin/fringez-generate',
-        'bin/fringez-clean',
-        'bin/fringez-download'
-    ],
+    entry_points={
+        'console_scripts': [
+            'fringez-generate=fringez.cli:generate_main',
+            'fringez-clean=fringez.cli:clean_main',
+        ],
+    },
     classifiers=[
         'Intended Audience :: Science/Research',
         'Programming Language :: Python :: 3.5',
