@@ -15,6 +15,24 @@ def main():
     """
     Generates the fringe model for all science images (and fringe images) in the directory.
     The model is saved to disk.
+
+    ----- arguments -----
+    --n-components: int, default=5
+        Number of components in the PCA model.
+    --n-samples: int, default=None
+        Number of samples for PCA training. If set to None, the number of samples is equal
+        to the number of images. If set to a number less than the number of images, images are
+        collected into median stacks of approximately equal size and photometric depth prior to training.
+
+    --fringe-model-name: str, default=None
+        If the model name given, forces the generated fringe models to include this name.
+    --plot-idx: int, default=None
+        If selected, forces the example debug plot to a specific image in the folder.
+
+    --single: flag, default=True
+        Run in single mode. DEFAULT.
+    --parallel: flag, default=False
+        Run in parallel mode. This is recommended when selecting --n-samples less than the number
     """
 
     # Get arguments
@@ -83,8 +101,10 @@ def main():
 
     args = parser.parse_args()
 
+    # parallelization
     if args.parallelFlag:
         from mpi4py import MPI
+
         comm = MPI.COMM_WORLD
         rank = comm.Get_rank()
     else:
@@ -94,17 +114,15 @@ def main():
         print('Generating fringez model')
 
     # Generate the fringe model from the fringe images in the directory
-    fname_arr, fringe_maps_flattened, image_shape = gather_flat_fringe_maps(args.n_samples, args.parallelFlag)
-    """ rcid """ 
+    filename_list, fringe_maps_flattened, image_shape = gather_flat_fringe_maps(args.n_samples, args.parallelFlag)
 
     if rank != 0:
         return
 
     generate_models(
-        fname_arr,
+        filename_list,
         fringe_maps_flattened,
         image_shape,
-        rcid=1,
         fringe_model_name=args.fringe_model_name,
         n_components=args.n_components
     )
