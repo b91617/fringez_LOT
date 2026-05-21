@@ -9,11 +9,13 @@ from fringez.utils import create_fits
 from fringez.utils import flatten_images
 
 
-def generate_fringe_map(image, mask_image=None):
+##### FRINGE MAP GENERATION #####
+# Dependencies for fringez-generate
+def generate_fringe_map(image, mask_image=None, sigma_clip=5):
     """
     Create a fringe map from a science image.
     If a mask is provided, it is used to zeroed out outlier pixels.
-    Else, pixels +-5 sigma are zeroed out.
+    Else, pixels +-5 sigma (default value) are zeroed out.
     """
     fringe_map = np.zeros_like(image)
     fringe_map[:] = image[:]
@@ -22,8 +24,8 @@ def generate_fringe_map(image, mask_image=None):
     median_absdev = np.median(np.abs(image - median))
 
     if mask_image is None:
-        pixel_5sigma_plus  = median + (median_absdev * 1.48 * 5)
-        pixel_5sigma_minus = median - (median_absdev * 1.48 * 5)
+        pixel_5sigma_plus  = median + (median_absdev * 1.48 * sigma_clip)
+        pixel_5sigma_minus = median - (median_absdev * 1.48 * sigma_clip)
 
         cond1 = fringe_map >= pixel_5sigma_plus
         cond2 = fringe_map <= pixel_5sigma_minus
@@ -41,18 +43,7 @@ def generate_fringe_map(image, mask_image=None):
     return fringe_map, median_absdev
 
 
-def gather_flat_fringe_maps(N_samples, parallelFlag):
-    """
-    Gathers all of the fringe images in the directory,
-    flattened for 1D analysis.
-    """
-    filename_arr, fringes = gather_fringe_maps(N_samples, parallelFlag)
-    fringe_maps_flattened, image_shape = flatten_images(fringes)
-
-    return filename_arr, fringe_maps_flattened, image_shape
-
-
-def gather_fringe_maps(N_samples, parallelFlag=False):
+def gather_fringe_maps(n_samples, parallelFlag=False):
     """
     Gathering all fringed images in the directory, as 2D arrays.
     """
@@ -63,42 +54,57 @@ def gather_fringe_maps(N_samples, parallelFlag=False):
         rank = comm.Get_rank()
         size = comm.Get_size()
     else:
-        rank, size = 0, 1
+        rank = 0
+        size = 1
 
     if rank == 0:
         # Only select images currently on disk
-        fringe_filename_list = glob.glob('*.fts')
+        try:
+            fringe_filename_list = glob.glob('*.fts')
+        except:
+            pass
+        try:
+            fringe_filename_list += glob.glob('*.fits')
+        except:
+            raise Exception(
+                f'No fits/fts files found in current directory.\n'
+                f'Exiting...'
+            )
+
         fringe_filename_list.sort()
         fringe_filename_list = np.array(fringe_filename_list)
 
-        N_images = len(fringe_filename_list)
+        n_images = len(fringe_filename_list)
 
         # Calculate the size of the samples
-        if N_samples is None:
-            N_samples = N_images
+        if n_samples is None:
+            n_samples = n_images
 
-        N_images_per_sample = int(N_images / N_samples)
-        print(f'{int(N_images)} image on disk | {int(N_samples)} samples -> ~{int(N_images_per_sample)} images per sample')
+        n_images_per_sample = int(n_images / n_samples)
+        print(f'{int(n_images)} images & {int(n_samples)} samples -> ~{int(n_images_per_sample)} images per sample')
 
-        fringe_maps = []
+        fringe_maps_list = []
     else:
         fringe_filename_list = None
-        fringe_maps = None
+        fringe_maps_list = None
+
+    # Get first image shape in list
+    with fits.open(fringe_filename_list[0]) as f:
+        image_shape = f[0].data.shape
 
     if parallelFlag:
         fringe_filename_list = comm.bcast(fringe_filename_list, root=0)
-        image_shape = (2048, 2048)
-        N_images = len(fringe_filename_list)
+        n_images = len(fringe_filename_list)
 
-    for id_sample in range(N_samples):
+    for id_sample in range(n_samples):
         if rank == 0 and id_sample % 10 == 0:
-            print('Generating fringe sample %i/%i' % (id_sample, N_samples))
+            print(f'Generating fringe sample {id_sample}/{n_samples}')
 
-        idx_sample = np.arange(id_sample, N_images, N_samples).astype(int)
+        # Select the images by this sample, and split them across the ranks for future processing
+        idx_sample = np.arange(id_sample, n_images, n_samples).astype(int)
         my_idx_sample = np.array_split(idx_sample, size)[rank]
 
-        image_shape = (2048, 2048)
-        my_sample = np.zeros((len(my_idx_sample), image_shape[0], image_shape[1]))
+        fringe_sample = np.zeros((len(my_idx_sample), image_shape[0], image_shape[1]))
 
         for i, idx in enumerate(my_idx_sample):
             fringe_filename = fringe_filename_list[idx]
@@ -115,7 +121,7 @@ def gather_fringe_maps(N_samples, parallelFlag=False):
                 sys.exit(0)
 
             fringe_map, _ = generate_fringe_map(data_fringe, mask_image=None)
-            my_sample[i] = fringe_map
+            fringe_sample[i] = fringe_map
 
             del data_fringe, fringe_map
 
@@ -127,26 +133,36 @@ def gather_fringe_maps(N_samples, parallelFlag=False):
             displacements_input = np.insert(np.cumsum(sizes), 0, 0)[0:-1]
 
             if rank == 0:
-                sample = np.zeros((len(idx_sample), image_shape[0], image_shape[1]))
+                sample_tuple = np.zeros((len(idx_sample), image_shape[0], image_shape[1]))
             else:
-                sample = None
+                sample_tuple = None
 
-            comm.Gatherv(my_sample, [sample, sizes, displacements_input, MPI.DOUBLE], root=0)
+            comm.Gatherv(fringe_sample, [sample_tuple, sizes, displacements_input, MPI.DOUBLE], root=0)
         else:
-            sample = my_sample
+            sample_tuple = fringe_sample
 
         if rank == 0:
-            sample_median = np.median(sample, axis=0)
-            fringe_maps.append(sample_median)
+            sample_median = np.median(sample_tuple, axis=0)
+            fringe_maps_list.append(sample_median)
 
-    return fringe_filename_list, fringe_maps 
+    return fringe_filename_list, fringe_maps_list
 
 
-def append_eigenvalues_to_header(header, fringe_ica):
-    for i, eigenvalue in enumerate(fringe_ica.T):
-        header['PCAEIG%02d' % i] = eigenvalue[0]
 
-    return header
+##### FRINGE REMOVAL MODELING #####
+# Dependencies for fringez-clean
+def flatten_fringe_maps(n_samples, parallelFlag):
+    """
+    Gathers all of the fringe images in the directory,
+    flattened for 1D analysis.
+
+    * This is a wrapper function for gather_fringe_maps and flatten_images.
+    * This function will be called by fringez-generate.
+    """
+    filename_list, fringe_maps_list = gather_fringe_maps(n_samples, parallelFlag)
+    flattened_fringe, image_shape = flatten_images(fringe_maps_list)
+
+    return filename_list, flattened_fringe, image_shape
 
 
 def calculate_fringe_bias(fringe_map, median_absdev, fringe_model):
@@ -177,6 +193,13 @@ def calculate_fringe_bias(fringe_map, median_absdev, fringe_model):
     return fringe_bias, fringe_proj
 
 
+def append_eigenvalues_to_header(header, fringe_ica):
+    for i, eigenvalue in enumerate(fringe_ica.T):
+        header['PCAEIG%02d' % i] = eigenvalue[0]
+
+    return header
+
+
 def remove_fringe(
     image_name,
     fringe_model_name,
@@ -188,6 +211,8 @@ def remove_fringe(
 
     Models are loaded from disk as
     fringe_{MODEL_NAME}_comp{N_COMPONENTS}.c{CID}_q{QID}.{DATE}.model
+
+    * This function will be called by fringez-clean.
     """
 
     if not os.path.exists(image_name):
