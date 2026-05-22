@@ -42,7 +42,9 @@ def main():
         formatter_class=argparse.ArgumentDefaultsHelpFormatter
     )
 
+    # arguments
     arguments = parser.add_argument_group('arguments')
+
     arguments.add_argument(
         'directory',
         nargs='?',
@@ -76,7 +78,9 @@ def main():
             ' forces the generated fringe models to include this name.'
     )
 
+    # plots
     plots = parser.add_argument_group('arguments for --plots')
+
     plots.add_argument(
         '--plot-idx',
         type=int,
@@ -86,8 +90,10 @@ def main():
             ' forces the example debug plot to a specific image in the folder.'
     )
 
-    parallel = parser.add_argument_group('parallelization')
+    # parallelization
+    parallel      = parser.add_argument_group('parallelization')
     parallelgroup = parallel.add_mutually_exclusive_group()
+
     parallelgroup.add_argument(
         '--single',
         dest='parallelFlag',
