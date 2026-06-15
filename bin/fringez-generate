@@ -20,10 +20,16 @@ def main():
     ----- arguments -----
     --n-components: int, default=5
         Number of components in the PCA model.
+        Default = 5
     --n-samples: int, default=None
-        Number of samples for PCA training. If set to None, the number of samples is equal
-        to the number of images. If set to a number less than the number of images, images are
-        collected into median stacks of approximately equal size and photometric depth prior to training.
+        Number of samples for PCA training.
+        If set to None, the number of samples is equal to the number of images.
+        If set to a number less than the number of images,
+        images are collected into median stacks of approximately equal size and photometric depth prior to training.
+    
+    --sigma-clip: int, default=5
+        Sigma clipping value for outlier rejection in fringe map generation.
+        Default = 5
 
     --fringe-model-name: str, default=None
         If the model name given, forces the generated fringe models to include this name.
@@ -68,6 +74,12 @@ def main():
             'If set to a number less than the number of images,' \
             ' images are collected into median stacks of approximately equal size' \
             ' and photometric depth prior to training.'
+    )
+    arguments.add_argument(
+        '--sigma-clip',
+        type=int,
+        default=5,
+        help='Sigma clipping value for outlier rejection in fringe map generation.'
     )
     arguments.add_argument(
         '--fringe-model-name',
@@ -135,7 +147,7 @@ def main():
 
 
     # Generate the fringe model from the fringe images in the directory
-    filename_list, flattened_fringe, image_shape = flatten_fringe_maps(args.n_samples, args.parallelFlag)
+    filename_list, flattened_fringe, image_shape = flatten_fringe_maps(args.n_samples, args.sigma_clip, args.parallelFlag)
 
     if rank != 0:
         return

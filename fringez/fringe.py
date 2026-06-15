@@ -15,7 +15,7 @@ def generate_fringe_map(image, mask_image=None, sigma_clip=5):
     """
     Create a fringe map from a science image.
     If a mask is provided, it is used to zeroed out outlier pixels.
-    Else, pixels +-5 sigma (default value) are zeroed out.
+    Else, pixels +-given sigma (default = 5) are zeroed out.
     """
     fringe_map = np.zeros_like(image)
     fringe_map[:] = image[:]
@@ -24,11 +24,11 @@ def generate_fringe_map(image, mask_image=None, sigma_clip=5):
     median_absdev = np.median(np.abs(image - median))
 
     if mask_image is None:
-        pixel_5sigma_plus  = median + (median_absdev * 1.48 * sigma_clip)
-        pixel_5sigma_minus = median - (median_absdev * 1.48 * sigma_clip)
+        pixel_sigma_plus  = median + (median_absdev * 1.48 * sigma_clip)
+        pixel_sigma_minus = median - (median_absdev * 1.48 * sigma_clip)
 
-        cond1 = fringe_map >= pixel_5sigma_plus
-        cond2 = fringe_map <= pixel_5sigma_minus
+        cond1 = fringe_map >= pixel_sigma_plus
+        cond2 = fringe_map <= pixel_sigma_minus
 
         mask = cond1 + cond2
 
@@ -43,7 +43,7 @@ def generate_fringe_map(image, mask_image=None, sigma_clip=5):
     return fringe_map, median_absdev
 
 
-def gather_fringe_maps(n_samples, parallelFlag=False):
+def gather_fringe_maps(n_samples, sigma_clip, parallelFlag=False):
     """
     Gathering all fringed images in the directory, as 2D arrays.
     """
@@ -120,7 +120,7 @@ def gather_fringe_maps(n_samples, parallelFlag=False):
                 )
                 sys.exit(0)
 
-            fringe_map, _ = generate_fringe_map(data_fringe, mask_image=None)
+            fringe_map, _ = generate_fringe_map(data_fringe, mask_image=None, sigma_clip=sigma_clip)
             fringe_sample[i] = fringe_map
 
             del data_fringe, fringe_map
@@ -151,7 +151,7 @@ def gather_fringe_maps(n_samples, parallelFlag=False):
 
 ##### FRINGE REMOVAL MODELING #####
 # Dependencies for fringez-clean
-def flatten_fringe_maps(n_samples, parallelFlag):
+def flatten_fringe_maps(n_samples, sigma_clip, parallelFlag):
     """
     Gathers all of the fringe images in the directory,
     flattened for 1D analysis.
@@ -159,7 +159,7 @@ def flatten_fringe_maps(n_samples, parallelFlag):
     * This is a wrapper function for gather_fringe_maps and flatten_images.
     * This function will be called by fringez-generate.
     """
-    filename_list, fringe_maps_list = gather_fringe_maps(n_samples, parallelFlag)
+    filename_list, fringe_maps_list = gather_fringe_maps(n_samples, sigma_clip, parallelFlag)
     flattened_fringe, image_shape = flatten_images(fringe_maps_list)
 
     return filename_list, flattened_fringe, image_shape
