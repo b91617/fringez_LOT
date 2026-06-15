@@ -8,9 +8,12 @@ Subtracts a saved fringe model from the provided science image.
 
 import argparse
 import os
+from pathlib import Path
 import glob
 import subprocess
 import sys
+
+# from click import Path
 from fringez.fringe import remove_fringe
 
 
@@ -22,24 +25,10 @@ def return_model_template(fringe_model_folder):
     return model_suffix
 
 
-def return_image_cid_qid(image):
-    image = image
-    
-    cid = "c01"
-    # image.split('_')[4]
-    qid = "q2"
-    # image.split('_')[6]
-    
-    return cid, qid
-
-
 def return_fringe_model_name(image, fringe_model_folder):
     model_suffix = return_model_template(fringe_model_folder)
-    # cid, qid = return_image_cid_qid(image)
 
-    # fringe_model = '.%s_%s.' % (cid, qid)
     fringe_model = model_suffix
-    print(fringe_model)
 
     return fringe_model
 
@@ -184,7 +173,18 @@ def main():
         # Subtract the fringe model to all science images in the directory
         print('*** --all-images-in-folder selected, cleaning all images in the current directory')
 
-        image_names = glob.glob('*.fts')
+        try:
+            image_names: list = [p.name for p in Path.cwd().rglob("*.fts")]
+
+        except:
+            try:
+                image_names: list = [p.name for p in Path.cwd().rglob("*.fits")]
+            except:
+                raise Exception(
+                    f'No fits/fts files found in current directory.\n'
+                    f'Exiting...'
+                )
+        
         image_names.sort()
 
         if args.parallelFlag:
